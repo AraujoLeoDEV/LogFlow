@@ -4,9 +4,18 @@ export interface ChangelogEntry {
   items: string[];
 }
 
-export const APP_VERSION = 'V0.16.2026';
+export const APP_VERSION = 'V0.17.2026';
 
 export const changelog: ChangelogEntry[] = [
+  {
+    version: 'V0.17.2026',
+    date: '02/12/2026',
+    items: [
+      'Melhoria: envios recebidos e enviados agora aparecem em abas separadas para o Conferente.',
+      'Novo: envios que aguardam confirmação de recebimento ficam destacados, com contador e filtro de pendentes.',
+      'Correção: o botão de confirmar recebimento aparece apenas para a unidade de destino.',
+    ],
+  },
   {
     version: 'V0.16.2026',
     date: '02/12/2026',

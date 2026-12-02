@@ -125,6 +125,8 @@ function buildShipmentItem(
 interface ShipmentWhere {
   status?: ShipmentStatus | { in: ShipmentStatus[] };
   destinationUnitId?: string;
+  originUnitId?: string;
+  OR?: { destinationUnitId?: string; originUnitId?: string }[];
   createdAt?: { gte?: Date; lte?: Date };
 }
 
@@ -317,6 +319,23 @@ function buildService(
     if (where.destinationUnitId) {
       results = results.filter(
         (item) => item.destinationUnitId === where?.destinationUnitId,
+      );
+    }
+    if (where.originUnitId) {
+      results = results.filter(
+        (item) => item.originUnitId === where?.originUnitId,
+      );
+    }
+    if (where.OR) {
+      const conditions = where.OR;
+      results = results.filter((item) =>
+        conditions.some(
+          (condition) =>
+            (condition.destinationUnitId !== undefined &&
+              condition.destinationUnitId === item.destinationUnitId) ||
+            (condition.originUnitId !== undefined &&
+              condition.originUnitId === item.originUnitId),
+        ),
       );
     }
     if (where.createdAt?.gte) {
@@ -686,6 +705,89 @@ describe('ShipmentsService', () => {
       );
 
       expect(result.data.map((item) => item.id)).toEqual(['shipment-2']);
+    });
+
+    it('separa recebidos e enviados do Conferente e informa quem pode confirmar', async () => {
+      const conferenteUser: AuthenticatedUser = {
+        sub: 'user-conferente',
+        email: 'conf@logflow.com',
+        role: Role.CONFERENTE,
+      };
+      const { service } = buildService({
+        shipments: [
+          buildShipment({
+            id: 'recebido',
+            protocolNumber: 'P-RECEBIDO',
+            originUnitId: 'unit-1',
+            destinationUnitId: 'unit-2',
+          }),
+          buildShipment({
+            id: 'enviado',
+            protocolNumber: 'P-ENVIADO',
+            originUnitId: 'unit-2',
+            destinationUnitId: 'unit-1',
+          }),
+          buildShipment({
+            id: 'alheio',
+            protocolNumber: 'P-ALHEIO',
+            destinationUnitId: 'unit-1',
+          }),
+        ],
+        units: [
+          buildUnit(),
+          buildUnit({ id: 'unit-2', name: 'Unidade Norte' }),
+        ],
+        users: [
+          buildUser(),
+          buildUser({
+            id: 'user-conferente',
+            role: Role.CONFERENTE,
+            unitId: 'unit-2',
+          }),
+        ],
+      });
+
+      const received = await service.findAll(
+        { direction: 'RECEBIDOS' },
+        conferenteUser,
+      );
+      const sent = await service.findAll(
+        { direction: 'ENVIADOS' },
+        conferenteUser,
+      );
+      expect(received.data.map((item) => item.id)).toEqual(['recebido']);
+      expect(sent.data.map((item) => item.id)).toEqual(['enviado']);
+
+      const receivedDetail = await service.findByProtocolNumber(
+        'P-RECEBIDO',
+        conferenteUser,
+      );
+      const sentDetail = await service.findByProtocolNumber(
+        'P-ENVIADO',
+        conferenteUser,
+      );
+      expect(receivedDetail.isDestinationUser).toBe(true);
+      expect(sentDetail.isDestinationUser).toBe(false);
+    });
+
+    it('awaitingReceipt exclui envios confirmados e cancelados', async () => {
+      const { service } = buildService({
+        shipments: Object.values(ShipmentStatus).map((status) =>
+          buildShipment({ id: status, protocolNumber: status, status }),
+        ),
+      });
+
+      const result = await service.findAll(
+        { awaitingReceipt: 'true' },
+        adminUser,
+      );
+
+      expect(result.data.map((item) => item.id).sort()).toEqual([
+        'EM_TRANSITO',
+        'ENTREGUE',
+        'PENDENTE',
+      ]);
+      expect(result.total).toBe(3);
     });
 
     it('lança 403 se o Conferente não estiver vinculado a uma unidade', async () => {

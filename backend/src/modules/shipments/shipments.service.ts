@@ -63,6 +63,8 @@ export type ShipmentWithRelations = ShipmentRecord;
 
 export interface ShipmentWithTimeline extends ShipmentWithRelations {
   statusHistory: ShipmentStatusHistory[];
+  // Conferente só confirma envios destinados à sua unidade.
+  isDestinationUser: boolean;
 }
 
 export interface ShipmentMonitoringItem extends ShipmentWithRelations {
@@ -243,10 +245,26 @@ export class ShipmentsService {
     if (user.role === Role.CONFERENTE) {
       const unitId = await this.getConferenteUnitId(user);
       delete (where as Record<string, unknown>).destinationUnitId;
-      where.OR = [{ destinationUnitId: unitId }, { originUnitId: unitId }];
+      if (query.direction === 'RECEBIDOS') {
+        where.destinationUnitId = unitId;
+      } else if (query.direction === 'ENVIADOS') {
+        where.originUnitId = unitId;
+      } else {
+        where.OR = [{ destinationUnitId: unitId }, { originUnitId: unitId }];
+      }
       if (query.status) {
         where.status = query.status;
       }
+    }
+
+    if (query.awaitingReceipt && !query.status) {
+      where.status = {
+        in: [
+          ShipmentStatus.PENDENTE,
+          ShipmentStatus.EM_TRANSITO,
+          ShipmentStatus.ENTREGUE,
+        ],
+      };
     }
 
     const dateFilter = buildDateRangeFilter(query.from, query.to);
@@ -286,8 +304,11 @@ export class ShipmentsService {
       throw new NotFoundException('Envio não encontrado.');
     }
 
+    let isDestinationUser = true;
+
     if (user.role === Role.CONFERENTE) {
       const unitId = await this.getConferenteUnitId(user);
+      isDestinationUser = shipment.destinationUnitId === unitId;
 
       if (
         shipment.destinationUnitId !== unitId &&
@@ -297,7 +318,7 @@ export class ShipmentsService {
       }
     }
 
-    return shipment;
+    return { ...shipment, isDestinationUser };
   }
 
   // Busca um envio pelo id (usado para resolver o link de uma notificação de

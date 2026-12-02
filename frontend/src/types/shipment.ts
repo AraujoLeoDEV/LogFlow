@@ -73,6 +73,7 @@ export interface ShipmentStatusHistoryEntry {
 
 export interface ShipmentWithTimeline extends ShipmentWithRelations {
   statusHistory: ShipmentStatusHistoryEntry[];
+  isDestinationUser: boolean;
 }
 
 export interface ShipmentMonitoringItem extends ShipmentWithRelations {
@@ -115,7 +116,11 @@ export interface UpdateShipmentPayload {
   priority?: ShipmentPriority;
 }
 
+export type ShipmentDirection = 'RECEBIDOS' | 'ENVIADOS';
+
 export interface ShipmentQuery extends PaginationQuery {
+  direction?: ShipmentDirection;
+  awaitingReceipt?: 'true';
   status?: ShipmentStatus;
   destinationUnitId?: string;
   from?: string;

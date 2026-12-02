@@ -1,8 +1,17 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsEnum, IsOptional, IsUUID } from 'class-validator';
+import {
+  IsDateString,
+  IsEnum,
+  IsIn,
+  IsOptional,
+  IsUUID,
+} from 'class-validator';
 
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { ShipmentStatus } from '../../../../generated/prisma/client';
+
+export const SHIPMENT_DIRECTIONS = ['RECEBIDOS', 'ENVIADOS'] as const;
+export type ShipmentDirection = (typeof SHIPMENT_DIRECTIONS)[number];
 
 export class ShipmentQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({
@@ -12,6 +21,23 @@ export class ShipmentQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(ShipmentStatus, { message: 'Status inválido.' })
   status?: ShipmentStatus;
+
+  @ApiPropertyOptional({
+    enum: SHIPMENT_DIRECTIONS,
+    description:
+      'Somente para Conferente: envios recebidos ou enviados pela sua unidade.',
+  })
+  @IsOptional()
+  @IsIn(SHIPMENT_DIRECTIONS, { message: 'Direção inválida.' })
+  direction?: ShipmentDirection;
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description: 'Somente envios com recebimento ainda não confirmado.',
+  })
+  @IsOptional()
+  @IsIn(['true'], { message: 'Filtro de pendentes inválido.' })
+  awaitingReceipt?: 'true';
 
   @ApiPropertyOptional({ description: 'Filtrar pela unidade de destino.' })
   @IsOptional()
