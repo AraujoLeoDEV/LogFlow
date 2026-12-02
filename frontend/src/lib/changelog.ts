@@ -4,9 +4,16 @@ export interface ChangelogEntry {
   items: string[];
 }
 
-export const APP_VERSION = 'V0.15.2026';
+export const APP_VERSION = 'V0.16.2026';
 
 export const changelog: ChangelogEntry[] = [
+  {
+    version: 'V0.16.2026',
+    date: '02/12/2026',
+    items: [
+      'Melhoria: a foto deixou de ser obrigatória ao registrar um envio — agora é opcional para todos os perfis.',
+    ],
+  },
   {
     version: 'V0.15.2026',
     date: '09/07/2026',

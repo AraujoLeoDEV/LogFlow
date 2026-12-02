@@ -327,10 +327,6 @@ export function ShipmentsPage() {
   });
 
   function onSubmit(values: ShipmentFormValues) {
-    if (isConferente && !photoFile) {
-      toast.error('A foto é obrigatória para registrar um envio.');
-      return;
-    }
     createMutation.mutate({
       destinationUnitId: values.destinationUnitId,
       originUnitId: isConferente ? undefined : values.originUnitId || undefined,
@@ -760,17 +756,13 @@ export function ShipmentsPage() {
                     </div>
 
                     <div className="grid gap-1.5">
-                      <Label htmlFor="photo-upload">
-                        Foto{' '}
-                        {isConferente ? <span className="text-destructive">*</span> : '(opcional)'}
-                      </Label>
+                      <Label htmlFor="photo-upload">Foto (opcional)</Label>
                       <input
                         id="photo-upload"
                         ref={photoInputRef}
                         type="file"
                         accept="image/*"
                         title="Foto do envio"
-                        required={isConferente}
                         className="text-sm file:mr-2 file:rounded file:border file:px-2 file:py-1 file:text-xs"
                         onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
                       />
