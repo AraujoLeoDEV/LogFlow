@@ -73,7 +73,7 @@ export interface ShipmentStatusHistoryEntry {
 
 export interface ShipmentWithTimeline extends ShipmentWithRelations {
   statusHistory: ShipmentStatusHistoryEntry[];
-  isDestinationUser: boolean;
+  userCanConfirm: boolean;
 }
 
 export interface ShipmentMonitoringItem extends ShipmentWithRelations {

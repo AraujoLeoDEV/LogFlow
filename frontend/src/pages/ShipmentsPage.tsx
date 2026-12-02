@@ -518,7 +518,7 @@ export function ShipmentsPage() {
     selectedShipment.status !== 'CANCELADO' &&
     selectedShipment.status !== 'CONFIRMADO' &&
     !selectedShipment.receipt &&
-    selectedShipment.isDestinationUser &&
+    selectedShipment.userCanConfirm &&
     hasRole('ADMIN', 'COORDENACAO', 'CONFERENTE');
 
   const showOrigin = isConferente && filters.direction === 'RECEBIDOS';

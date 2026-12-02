@@ -63,8 +63,9 @@ export type ShipmentWithRelations = ShipmentRecord;
 
 export interface ShipmentWithTimeline extends ShipmentWithRelations {
   statusHistory: ShipmentStatusHistory[];
-  // Conferente só confirma envios destinados à sua unidade.
-  isDestinationUser: boolean;
+  // Quem enviou não confirma o próprio envio; Conferente só confirma envios
+  // destinados à sua unidade.
+  userCanConfirm: boolean;
 }
 
 export interface ShipmentMonitoringItem extends ShipmentWithRelations {
@@ -304,11 +305,11 @@ export class ShipmentsService {
       throw new NotFoundException('Envio não encontrado.');
     }
 
-    let isDestinationUser = true;
+    let userCanConfirm = shipment.senderId !== user.sub;
 
     if (user.role === Role.CONFERENTE) {
       const unitId = await this.getConferenteUnitId(user);
-      isDestinationUser = shipment.destinationUnitId === unitId;
+      userCanConfirm = userCanConfirm && shipment.destinationUnitId === unitId;
 
       if (
         shipment.destinationUnitId !== unitId &&
@@ -318,7 +319,7 @@ export class ShipmentsService {
       }
     }
 
-    return { ...shipment, isDestinationUser };
+    return { ...shipment, userCanConfirm };
   }
 
   // Busca um envio pelo id (usado para resolver o link de uma notificação de
@@ -478,6 +479,12 @@ export class ShipmentsService {
       if (shipment.destinationUnitId !== unitId) {
         throw new ForbiddenException('Você não tem acesso a este envio.');
       }
+    }
+
+    if (shipment.senderId === user.sub) {
+      throw new ForbiddenException(
+        'Quem registrou o envio não pode confirmar o próprio recebimento.',
+      );
     }
 
     const wasDelivered = shipment.status === ShipmentStatus.ENTREGUE;

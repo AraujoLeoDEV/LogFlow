@@ -766,8 +766,8 @@ describe('ShipmentsService', () => {
         'P-ENVIADO',
         conferenteUser,
       );
-      expect(receivedDetail.isDestinationUser).toBe(true);
-      expect(sentDetail.isDestinationUser).toBe(false);
+      expect(receivedDetail.userCanConfirm).toBe(true);
+      expect(sentDetail.userCanConfirm).toBe(false);
     });
 
     it('awaitingReceipt exclui envios confirmados e cancelados', async () => {
@@ -1101,6 +1101,61 @@ describe('ShipmentsService', () => {
       await expect(
         service.confirmReceipt('shipment-1', {}, adminUser),
       ).rejects.toThrow(ConflictException);
+    });
+
+    it.each([Role.ADMIN, Role.COORDENACAO, Role.CONFERENTE])(
+      'lança 403 quando quem enviou tenta confirmar (%s)',
+      async (role) => {
+        const sender: AuthenticatedUser = {
+          sub: 'user-sender',
+          email: 'sender@logflow.com',
+          role,
+        };
+        const { service, receipts } = buildService({
+          shipments: [
+            buildShipment({
+              senderId: 'user-sender',
+              destinationUnitId: 'unit-1',
+            }),
+          ],
+          users: [
+            buildUser(),
+            buildUser({ id: 'user-sender', role, unitId: 'unit-1' }),
+          ],
+        });
+
+        await expect(
+          service.confirmReceipt('shipment-1', {}, sender),
+        ).rejects.toThrow(ForbiddenException);
+        expect(receipts).toHaveLength(0);
+
+        const detail = await service.findByProtocolNumber(
+          '20260610-0001',
+          sender,
+        );
+        expect(detail.userCanConfirm).toBe(false);
+      },
+    );
+
+    it('permite que outro usuário da Coordenação confirme', async () => {
+      const { service } = buildService({
+        shipments: [buildShipment({ senderId: 'user-admin' })],
+        users: [
+          buildUser(),
+          buildUser({ id: 'user-coord', role: Role.COORDENACAO }),
+        ],
+      });
+
+      const updated = await service.confirmReceipt(
+        'shipment-1',
+        {},
+        {
+          sub: 'user-coord',
+          email: 'coord@logflow.com',
+          role: Role.COORDENACAO,
+        },
+      );
+      expect(updated.status).toBe(ShipmentStatus.CONFIRMADO);
     });
 
     it('lança 403 quando o Conferente não pertence à unidade de destino', async () => {
