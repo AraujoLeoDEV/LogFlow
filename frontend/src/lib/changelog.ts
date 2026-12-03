@@ -4,9 +4,16 @@ export interface ChangelogEntry {
   items: string[];
 }
 
-export const APP_VERSION = 'V0.21.2026';
+export const APP_VERSION = 'V0.22.2026';
 
 export const changelog: ChangelogEntry[] = [
+  {
+    version: 'V0.22.2026',
+    date: '03/12/2026',
+    items: [
+      'Correção: o Conferente agora consegue escolher o transportador ao registrar um envio.',
+    ],
+  },
   {
     version: 'V0.21.2026',
     date: '03/12/2026',

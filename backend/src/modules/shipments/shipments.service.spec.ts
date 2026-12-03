@@ -359,6 +359,8 @@ function buildService(
     );
   };
 
+  const findManyDriver = jest.fn().mockResolvedValue([]);
+
   const findManyShipment = jest.fn((args: FindManyShipmentArgs = {}) => {
     let results = filterShipments(args.where);
 
@@ -470,6 +472,7 @@ function buildService(
     },
     driver: {
       findFirst: findFirstDriver,
+      findMany: findManyDriver,
     },
     user: {
       findUnique: findUniqueUser,
@@ -495,6 +498,7 @@ function buildService(
     service,
     prisma,
     findManyShipment,
+    findManyDriver,
     pdfQueue,
     shipments,
     items,
@@ -849,6 +853,16 @@ describe('ShipmentsService', () => {
         { originUnitId: 'unit-1' },
       ]);
       expect(where.AND).toEqual([clause('copo'), clause('50\\%')]);
+    });
+
+    it('expõe só id e nome dos motoristas ativos', async () => {
+      const { service, findManyDriver } = buildService();
+      await service.findTransporters();
+      expect(findManyDriver).toHaveBeenCalledWith({
+        where: { deletedAt: null, active: true },
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      });
     });
 
     it('ignora busca vazia', async () => {

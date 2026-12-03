@@ -122,6 +122,15 @@ export class ShipmentsController {
     return this.shipmentsService.findById(id, user);
   }
 
+  @Get('transporters')
+  @Roles(Role.ADMIN, Role.COORDENACAO, Role.CONFERENTE)
+  @ApiOperation({
+    summary: 'Lista os motoristas ativos (id e nome) para escolha no envio',
+  })
+  findTransporters(): Promise<{ id: string; name: string }[]> {
+    return this.shipmentsService.findTransporters();
+  }
+
   @Get('monitoring')
   @Roles(Role.ADMIN, Role.COORDENACAO)
   @ApiOperation({

@@ -209,9 +209,10 @@ export function ShipmentsPage() {
     queryFn: async () => (await api.get<Unit[]>('/units')).data,
   });
 
-  const { data: drivers } = useQuery({
-    queryKey: ['drivers'],
-    queryFn: async () => (await api.get<Driver[]>('/drivers')).data,
+  const { data: transporters = [] } = useQuery({
+    queryKey: ['shipment-transporters'],
+    queryFn: async () =>
+      (await api.get<Pick<Driver, 'id' | 'name'>[]>('/shipments/transporters')).data,
   });
 
   const { data: shipments, isLoading: isLoadingShipments } = useQuery({
@@ -302,7 +303,6 @@ export function ShipmentsPage() {
   }
 
   const activeUnits = (units ?? []).filter((unit) => unit.active);
-  const activeDrivers = (drivers ?? []).filter((driver) => driver.active);
 
   const form = useForm<ShipmentFormValues>({
     resolver: zodResolver(shipmentSchema),
@@ -672,7 +672,7 @@ export function ShipmentsPage() {
                             <FormControl>
                               <Select {...field}>
                                 <option value="">Não definido</option>
-                                {activeDrivers.map((driver) => (
+                                {transporters.map((driver) => (
                                   <option key={driver.id} value={driver.id}>
                                     {driver.name}
                                   </option>
@@ -1352,7 +1352,7 @@ export function ShipmentsPage() {
                             <FormControl>
                               <Select {...field}>
                                 <option value="">Manter atual</option>
-                                {activeDrivers.map((driver) => (
+                                {transporters.map((driver) => (
                                   <option key={driver.id} value={driver.id}>
                                     {driver.name}
                                   </option>
@@ -1460,7 +1460,7 @@ export function ShipmentsPage() {
                     <FormControl>
                       <Select {...field}>
                         <option value="">Não definido</option>
-                        {activeDrivers.map((driver) => (
+                        {transporters.map((driver) => (
                           <option key={driver.id} value={driver.id}>
                             {driver.name}
                           </option>

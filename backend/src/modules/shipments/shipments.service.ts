@@ -229,6 +229,16 @@ export class ShipmentsService {
     });
   }
 
+  // Somente id e nome: o Conferente escolhe o transportador do envio, mas não
+  // tem acesso ao cadastro de motoristas.
+  findTransporters(): Promise<{ id: string; name: string }[]> {
+    return this.prisma.driver.findMany({
+      where: { deletedAt: null, active: true },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
   // Listagem com filtros por status, unidade de destino e período - seção 4.9.
   // Usuários Conferente veem envios destinados à sua unidade OU enviados por ela.
   async findAll(
