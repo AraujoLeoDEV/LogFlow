@@ -256,6 +256,12 @@ export class ShipmentsService {
       if (query.status) {
         where.status = query.status;
       }
+    } else if (query.direction === 'RECEBIDOS') {
+      // Demais perfis não têm unidade: a separação é por quem registrou o
+      // envio, o mesmo critério que define quem pode confirmar o recebimento.
+      where.senderId = { not: user.sub };
+    } else if (query.direction === 'ENVIADOS') {
+      where.senderId = user.sub;
     }
 
     if (query.awaitingReceipt && !query.status) {

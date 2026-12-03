@@ -126,6 +126,7 @@ interface ShipmentWhere {
   status?: ShipmentStatus | { in: ShipmentStatus[] };
   destinationUnitId?: string;
   originUnitId?: string;
+  senderId?: string | { not: string };
   OR?: { destinationUnitId?: string; originUnitId?: string }[];
   createdAt?: { gte?: Date; lte?: Date };
 }
@@ -325,6 +326,12 @@ function buildService(
       results = results.filter(
         (item) => item.originUnitId === where?.originUnitId,
       );
+    }
+    const sender = where.senderId;
+    if (typeof sender === 'string') {
+      results = results.filter((item) => item.senderId === sender);
+    } else if (sender) {
+      results = results.filter((item) => item.senderId !== sender.not);
     }
     if (where.OR) {
       const conditions = where.OR;
@@ -769,6 +776,35 @@ describe('ShipmentsService', () => {
       expect(receivedDetail.userCanConfirm).toBe(true);
       expect(sentDetail.userCanConfirm).toBe(false);
     });
+
+    it.each([Role.ADMIN, Role.COORDENACAO])(
+      'separa recebidos e enviados pelo remetente (%s)',
+      async (role) => {
+        const user: AuthenticatedUser = {
+          sub: 'user-gestor',
+          email: 'gestor@logflow.com',
+          role,
+        };
+        const { service } = buildService({
+          shipments: [
+            buildShipment({ id: 'de-outro', protocolNumber: 'P-1' }),
+            buildShipment({
+              id: 'proprio',
+              protocolNumber: 'P-2',
+              senderId: 'user-gestor',
+            }),
+          ],
+        });
+        const ids = async (direction?: 'RECEBIDOS' | 'ENVIADOS') =>
+          (await service.findAll({ direction }, user)).data
+            .map((item) => item.id)
+            .sort();
+
+        expect(await ids('RECEBIDOS')).toEqual(['de-outro']);
+        expect(await ids('ENVIADOS')).toEqual(['proprio']);
+        expect(await ids()).toEqual(['de-outro', 'proprio']);
+      },
+    );
 
     it('awaitingReceipt exclui envios confirmados e cancelados', async () => {
       const { service } = buildService({

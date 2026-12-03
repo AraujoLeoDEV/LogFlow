@@ -187,16 +187,14 @@ function isAwaitingReceipt(status: ShipmentStatus): boolean {
 
 export function ShipmentsPage() {
   const queryClient = useQueryClient();
-  const { hasRole } = useAuth();
+  const { hasRole, user } = useAuth();
   const isAdmin = hasRole('ADMIN');
   const canManage = hasRole('ADMIN', 'COORDENACAO');
   const isConferente = hasRole('CONFERENTE');
   const canCreate = canManage || isConferente;
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [filters, setFilters] = useState<ShipmentQuery>(
-    isConferente ? { direction: 'RECEBIDOS' } : {},
-  );
+  const [filters, setFilters] = useState<ShipmentQuery>({ direction: 'RECEBIDOS' });
   const [page, setPage] = useState(1);
   const [selectedProtocol, setSelectedProtocol] = useState<string | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -233,7 +231,6 @@ export function ShipmentsPage() {
           params: { direction: 'RECEBIDOS', awaitingReceipt: 'true', limit: 1 },
         })
       ).data.total,
-    enabled: isConferente,
     refetchInterval: 60_000,
   });
 
@@ -366,7 +363,13 @@ export function ShipmentsPage() {
   }
 
   function handleFilterChange<K extends keyof ShipmentQuery>(key: K, value: string) {
-    setFilters((prev) => ({ ...prev, [key]: (value || undefined) as ShipmentQuery[K] }));
+    setFilters((prev) => {
+      const next = { ...prev, [key]: (value || undefined) as ShipmentQuery[K] };
+      // "Só pendentes" já define o status; os dois filtros não se combinam.
+      if (key === 'awaitingReceipt') next.status = undefined;
+      if (key === 'status') next.awaitingReceipt = undefined;
+      return next;
+    });
     setPage(1);
   }
 
@@ -521,11 +524,35 @@ export function ShipmentsPage() {
     selectedShipment.userCanConfirm &&
     hasRole('ADMIN', 'COORDENACAO', 'CONFERENTE');
 
-  const showOrigin = isConferente && filters.direction === 'RECEBIDOS';
-  const conferenteListTitle = showOrigin ? 'Envios recebidos' : 'Envios enviados';
-  const conferenteListDescription = showOrigin
-    ? 'Selecione um protocolo para ver os itens e confirmar o recebimento.'
-    : 'Acompanhe o status dos envios feitos pela sua unidade.';
+  const isReceivedTab = filters.direction === 'RECEBIDOS';
+  const showOrigin = canManage || isReceivedTab;
+  const showDestination = canManage || !isReceivedTab;
+  const columnCount = showOrigin && showDestination ? 9 : 8;
+  const awaitingLabel = isConferente
+    ? 'sua confirmação de recebimento'
+    : 'confirmação de recebimento';
+
+  let listTitle = 'Todos os envios';
+  let listDescription =
+    'Filtre os envios e selecione um protocolo para ver os itens e a timeline de status.';
+  if (isReceivedTab) {
+    listTitle = 'Envios recebidos';
+    listDescription = isConferente
+      ? 'Selecione um protocolo para ver os itens e confirmar o recebimento.'
+      : 'Envios registrados por outros usuários. Selecione um protocolo para ver os itens e confirmar o recebimento.';
+  } else if (filters.direction === 'ENVIADOS') {
+    listTitle = 'Envios enviados';
+    listDescription = isConferente
+      ? 'Acompanhe o status dos envios feitos pela sua unidade.'
+      : 'Acompanhe o status dos envios registrados por você.';
+  }
+
+  // Na listagem, o Conferente confirma o que chega à sua unidade; os demais
+  // perfis, o que não foi registrado por eles mesmos.
+  const canConfirmFromList = (shipment: ShipmentWithRelations) =>
+    isAwaitingReceipt(shipment.status) &&
+    shipment.senderId !== user?.id &&
+    (canManage || isReceivedTab);
 
   const canEditShipment =
     !!selectedShipment && selectedShipment.status !== 'CANCELADO' && canManage;
@@ -817,46 +844,45 @@ export function ShipmentsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{isConferente ? conferenteListTitle : 'Histórico de envios'}</CardTitle>
-          <CardDescription>
-            {isConferente
-              ? conferenteListDescription
-              : 'Filtre os envios e selecione um protocolo para ver os itens e a timeline de status.'}
-          </CardDescription>
+          <CardTitle>{listTitle}</CardTitle>
+          <CardDescription>{listDescription}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {isConferente && (
-            <Tabs
-              value={filters.direction}
-              onValueChange={(value) => {
-                setFilters({ direction: value as ShipmentQuery['direction'] });
-                setPage(1);
-              }}
-            >
-              <TabsList>
-                <TabsTab value="RECEBIDOS">
-                  Recebidos
-                  {awaitingCount > 0 && (
-                    <span
-                      className="rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-black"
-                      title="Aguardando confirmação"
-                    >
-                      {awaitingCount}
-                    </span>
-                  )}
-                </TabsTab>
-                <TabsTab value="ENVIADOS">Enviados</TabsTab>
-              </TabsList>
-            </Tabs>
-          )}
-          {showOrigin && (awaitingCount > 0 || filters.awaitingReceipt) && (
+          <Tabs
+            value={filters.direction ?? 'TODOS'}
+            onValueChange={(value) => {
+              setFilters((prev) => ({
+                ...prev,
+                direction: value === 'TODOS' ? undefined : (value as ShipmentQuery['direction']),
+                awaitingReceipt: undefined,
+              }));
+              setPage(1);
+            }}
+          >
+            <TabsList>
+              <TabsTab value="RECEBIDOS">
+                Recebidos
+                {awaitingCount > 0 && (
+                  <span
+                    className="rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-black"
+                    title="Aguardando confirmação"
+                  >
+                    {awaitingCount}
+                  </span>
+                )}
+              </TabsTab>
+              <TabsTab value="ENVIADOS">Enviados</TabsTab>
+              {canManage && <TabsTab value="TODOS">Todos</TabsTab>}
+            </TabsList>
+          </Tabs>
+          {isReceivedTab && (awaitingCount > 0 || filters.awaitingReceipt) && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/60 bg-amber-500/15 px-3 py-2">
               <p className="text-sm font-medium" role="status">
                 {awaitingCount === 0
                   ? 'Nenhum envio aguardando confirmação.'
                   : awaitingCount === 1
-                    ? '1 envio aguardando sua confirmação de recebimento.'
-                    : `${awaitingCount} envios aguardando sua confirmação de recebimento.`}
+                    ? `1 envio aguardando ${awaitingLabel}.`
+                    : `${awaitingCount} envios aguardando ${awaitingLabel}.`}
               </p>
               <Button
                 type="button"
@@ -925,7 +951,8 @@ export function ShipmentsPage() {
             <thead className="border-b text-left text-xs text-muted-foreground uppercase">
               <tr>
                 <th className="px-2 py-2 font-medium">Protocolo</th>
-                <th className="px-2 py-2 font-medium">{showOrigin ? 'Origem' : 'Destino'}</th>
+                {showOrigin && <th className="px-2 py-2 font-medium">Origem</th>}
+                {showDestination && <th className="px-2 py-2 font-medium">Destino</th>}
                 <th className="px-2 py-2 font-medium">Remetente</th>
                 <th className="px-2 py-2 font-medium">Transportador</th>
                 <th className="px-2 py-2 font-medium">Criticidade</th>
@@ -937,14 +964,14 @@ export function ShipmentsPage() {
             <tbody>
               {isLoadingShipments && (
                 <tr>
-                  <td colSpan={8} className="px-2 py-6 text-center text-muted-foreground">
+                  <td colSpan={columnCount} className="px-2 py-6 text-center text-muted-foreground">
                     Carregando...
                   </td>
                 </tr>
               )}
               {!isLoadingShipments && shipments?.data.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-2 py-6 text-center text-muted-foreground">
+                  <td colSpan={columnCount} className="px-2 py-6 text-center text-muted-foreground">
                     Nenhum envio encontrado.
                   </td>
                 </tr>
@@ -953,17 +980,16 @@ export function ShipmentsPage() {
                 <tr
                   key={shipment.id}
                   className={
-                    showOrigin && isAwaitingReceipt(shipment.status)
+                    canConfirmFromList(shipment)
                       ? 'border-b border-l-4 border-l-amber-500 bg-amber-500/10 last:border-b-0'
                       : 'border-b last:border-0'
                   }
                 >
                   <td className="px-2 py-2 font-medium">{shipment.protocolNumber}</td>
-                  <td className="px-2 py-2">
-                    {showOrigin
-                      ? (shipment.originUnit?.name ?? '—')
-                      : shipment.destinationUnit.name}
-                  </td>
+                  {showOrigin && <td className="px-2 py-2">{shipment.originUnit?.name ?? '—'}</td>}
+                  {showDestination && (
+                    <td className="px-2 py-2">{shipment.destinationUnit.name}</td>
+                  )}
                   <td className="px-2 py-2 text-muted-foreground">{shipment.sender.name}</td>
                   <td className="px-2 py-2 text-muted-foreground">
                     {shipment.transporter?.name ?? '—'}
@@ -977,9 +1003,13 @@ export function ShipmentsPage() {
                     <Badge variant={shipmentStatusBadgeVariants[shipment.status]}>
                       {shipmentStatusLabels[shipment.status]}
                     </Badge>
-                    {isConferente && isAwaitingReceipt(shipment.status) && (
+                    {isAwaitingReceipt(shipment.status) && (
                       <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-                        {showOrigin ? 'Aguardando sua confirmação' : 'Aguardando o destino'}
+                        {!canConfirmFromList(shipment)
+                          ? 'Aguardando o destino'
+                          : isConferente
+                            ? 'Aguardando sua confirmação'
+                            : 'Aguardando confirmação'}
                       </p>
                     )}
                   </td>
@@ -989,15 +1019,11 @@ export function ShipmentsPage() {
                   <td className="px-2 py-2">
                     <Button
                       type="button"
-                      variant={
-                        showOrigin && isAwaitingReceipt(shipment.status) ? 'default' : 'outline'
-                      }
+                      variant={canConfirmFromList(shipment) ? 'default' : 'outline'}
                       size="sm"
                       onClick={() => setSelectedProtocol(shipment.protocolNumber)}
                     >
-                      {showOrigin && isAwaitingReceipt(shipment.status)
-                        ? 'Conferir'
-                        : 'Ver detalhes'}
+                      {canConfirmFromList(shipment) ? 'Conferir' : 'Ver detalhes'}
                     </Button>
                   </td>
                 </tr>

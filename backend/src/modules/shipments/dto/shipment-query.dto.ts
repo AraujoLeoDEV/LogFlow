@@ -25,7 +25,7 @@ export class ShipmentQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({
     enum: SHIPMENT_DIRECTIONS,
     description:
-      'Somente para Conferente: envios recebidos ou enviados pela sua unidade.',
+      'Conferente: recebidos ou enviados pela sua unidade. Demais perfis: registrados por outros usuários (recebidos) ou pelo próprio usuário (enviados).',
   })
   @IsOptional()
   @IsIn(SHIPMENT_DIRECTIONS, { message: 'Direção inválida.' })
