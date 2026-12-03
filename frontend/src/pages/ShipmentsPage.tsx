@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, PackageSearch } from 'lucide-react';
+import { Ban, PackageSearch, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router-dom';
@@ -196,6 +196,7 @@ export function ShipmentsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [filters, setFilters] = useState<ShipmentQuery>({ direction: 'RECEBIDOS' });
   const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState('');
   const [selectedProtocol, setSelectedProtocol] = useState<string | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
@@ -371,6 +372,26 @@ export function ShipmentsPage() {
       return next;
     });
     setPage(1);
+  }
+
+  // Aguarda a digitação terminar antes de consultar a API.
+  useEffect(() => {
+    const search = searchInput.trim() || undefined;
+    const timer = setTimeout(() => {
+      setFilters((prev) => (prev.search === search ? prev : { ...prev, search }));
+      setPage(1);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const searchWords = (filters.search ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+
+  // Itens que explicam por que o envio apareceu na busca.
+  function findMatchingItems(shipment: ShipmentWithRelations) {
+    return shipment.items.filter((item) => {
+      const text = `${item.description} ${item.notes ?? ''}`.toLowerCase();
+      return searchWords.some((word) => text.includes(word));
+    });
   }
 
   const statusForm = useForm<StatusUpdateFormValues>({
@@ -896,6 +917,37 @@ export function ShipmentsPage() {
               </Button>
             </div>
           )}
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Buscar por item, observação ou protocolo"
+              aria-label="Buscar envios por palavra-chave"
+              maxLength={100}
+              className="px-9"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                aria-label="Limpar busca"
+                onClick={() => setSearchInput('')}
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+          {filters.search && shipments && (
+            <p className="text-sm text-muted-foreground" role="status">
+              {shipments.total === 1
+                ? `1 envio encontrado nesta aba para "${filters.search}".`
+                : `${shipments.total} envios encontrados nesta aba para "${filters.search}".`}
+            </p>
+          )}
           {!isConferente && (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="grid gap-1.5">
@@ -985,7 +1037,17 @@ export function ShipmentsPage() {
                       : 'border-b last:border-0'
                   }
                 >
-                  <td className="px-2 py-2 font-medium">{shipment.protocolNumber}</td>
+                  <td className="px-2 py-2 font-medium">
+                    {shipment.protocolNumber}
+                    {filters.search &&
+                      findMatchingItems(shipment)
+                        .slice(0, 3)
+                        .map((item) => (
+                          <p key={item.id} className="text-xs font-normal text-muted-foreground">
+                            {item.description} — {item.quantity} {shipmentItemUnitLabels[item.unit]}
+                          </p>
+                        ))}
+                  </td>
                   {showOrigin && <td className="px-2 py-2">{shipment.originUnit?.name ?? '—'}</td>}
                   {showDestination && (
                     <td className="px-2 py-2">{shipment.destinationUnit.name}</td>

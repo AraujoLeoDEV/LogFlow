@@ -121,6 +121,7 @@ export type ShipmentDirection = 'RECEBIDOS' | 'ENVIADOS';
 export interface ShipmentQuery extends PaginationQuery {
   direction?: ShipmentDirection;
   awaitingReceipt?: 'true';
+  search?: string;
   status?: ShipmentStatus;
   destinationUnitId?: string;
   from?: string;

@@ -4,7 +4,9 @@ import {
   IsEnum,
   IsIn,
   IsOptional,
+  IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
@@ -38,6 +40,15 @@ export class ShipmentQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(['true'], { message: 'Filtro de pendentes inválido.' })
   awaitingReceipt?: 'true';
+
+  @ApiPropertyOptional({
+    description:
+      'Busca por palavra-chave no protocolo, nas observações e nos itens (descrição e observação).',
+  })
+  @IsOptional()
+  @IsString({ message: 'Busca inválida.' })
+  @MaxLength(100, { message: 'A busca deve ter no máximo 100 caracteres.' })
+  search?: string;
 
   @ApiPropertyOptional({ description: 'Filtrar pela unidade de destino.' })
   @IsOptional()

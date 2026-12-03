@@ -4,9 +4,14 @@ export interface ChangelogEntry {
   items: string[];
 }
 
-export const APP_VERSION = 'V0.20.2026';
+export const APP_VERSION = 'V0.21.2026';
 
 export const changelog: ChangelogEntry[] = [
+  {
+    version: 'V0.21.2026',
+    date: '03/12/2026',
+    items: ['Novo: busca de envios por palavra-chave nos itens, nas observações e no protocolo.'],
+  },
   {
     version: 'V0.20.2026',
     date: '03/12/2026',

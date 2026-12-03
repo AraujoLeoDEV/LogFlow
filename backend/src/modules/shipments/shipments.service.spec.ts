@@ -494,6 +494,7 @@ function buildService(
   return {
     service,
     prisma,
+    findManyShipment,
     pdfQueue,
     shipments,
     items,
@@ -805,6 +806,58 @@ describe('ShipmentsService', () => {
         expect(await ids()).toEqual(['de-outro', 'proprio']);
       },
     );
+
+    it('busca por palavra-chave sem afrouxar a restrição de unidade do Conferente', async () => {
+      const { service, findManyShipment } = buildService({
+        users: [
+          buildUser({
+            id: 'user-conferente',
+            role: Role.CONFERENTE,
+            unitId: 'unit-1',
+          }),
+        ],
+      });
+
+      await service.findAll(
+        { search: '  copo 50% ' },
+        {
+          sub: 'user-conferente',
+          email: 'c@logflow.com',
+          role: Role.CONFERENTE,
+        },
+      );
+
+      const { where } = findManyShipment.mock.calls[0][0] as {
+        where: { OR: unknown; AND: unknown };
+      };
+      const clause = (contains: string) => {
+        const match = { contains, mode: 'insensitive' };
+        return {
+          OR: [
+            { protocolNumber: match },
+            { observations: match },
+            {
+              items: {
+                some: { OR: [{ description: match }, { notes: match }] },
+              },
+            },
+          ],
+        };
+      };
+      expect(where.OR).toEqual([
+        { destinationUnitId: 'unit-1' },
+        { originUnitId: 'unit-1' },
+      ]);
+      expect(where.AND).toEqual([clause('copo'), clause('50\\%')]);
+    });
+
+    it('ignora busca vazia', async () => {
+      const { service, findManyShipment } = buildService();
+      await service.findAll({ search: '   ' }, adminUser);
+      expect(findManyShipment.mock.calls[0][0]?.where).not.toHaveProperty(
+        'AND',
+      );
+    });
 
     it('awaitingReceipt exclui envios confirmados e cancelados', async () => {
       const { service } = buildService({

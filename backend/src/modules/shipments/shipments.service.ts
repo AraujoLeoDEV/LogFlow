@@ -274,6 +274,30 @@ export class ShipmentsService {
       };
     }
 
+    // Todas as palavras precisam ser encontradas, em qualquer um dos campos.
+    // Usa AND para não interferir no OR que restringe o Conferente à sua unidade.
+    const words = query.search?.split(/\s+/).filter(Boolean) ?? [];
+    if (words.length > 0) {
+      where.AND = words.map((word) => {
+        // % e _ são curingas do LIKE e não são escapados pelo Prisma.
+        const match = {
+          contains: word.replace(/[\\%_]/g, '\\$&'),
+          mode: Prisma.QueryMode.insensitive,
+        };
+        return {
+          OR: [
+            { protocolNumber: match },
+            { observations: match },
+            {
+              items: {
+                some: { OR: [{ description: match }, { notes: match }] },
+              },
+            },
+          ],
+        };
+      });
+    }
+
     const dateFilter = buildDateRangeFilter(query.from, query.to);
     if (dateFilter) {
       where.createdAt = dateFilter;
