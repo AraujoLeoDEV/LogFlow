@@ -4,9 +4,14 @@ export interface ChangelogEntry {
   items: string[];
 }
 
-export const APP_VERSION = 'V0.18.2026';
+export const APP_VERSION = 'V0.19.2026';
 
 export const changelog: ChangelogEntry[] = [
+  {
+    version: 'V0.19.2026',
+    date: '02/12/2026',
+    items: ['Melhoria: o sistema agora abre no tema claro por padrão.'],
+  },
   {
     version: 'V0.18.2026',
     date: '02/12/2026',
